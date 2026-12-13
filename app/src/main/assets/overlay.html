@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MLBB Overlay</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; user-select: none; }
+    body { background: transparent; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    .overlay-window { width: 100%; max-width: 380px; background: rgba(18, 27, 31, 0.95); backdrop-filter: blur(12px); border: 1px solid #1C2729; border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .top-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+    .nav-btn { background: #12171A; border: 1px solid #1E2A2D; color: #9FB3B0; border-radius: 8px; padding: 6px 2px; font-size: 8.5px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: 0.2s;}
+    .nav-btn:hover, .nav-btn.active { border-color: #6CE5C6; color: #6CE5C6; background: #132225; }
+    .nav-btn.list-btn { border-color: #f0c05a; color: #f0c05a; }
+    .nav-btn.hide-accent { border-color: #E57373; color: #E57373; }
+    .status-bar-container { background: #111619; border: 1px solid #1E2A2D; border-radius: 10px; padding: 8px 12px; display: block; cursor: pointer;}
+    .status-header { display: flex; justify-content: space-between; font-size: 10.5px; color: #9FB3B0; margin-bottom: 6px; }
+    .live-dot { display: inline-block; width: 6px; height: 6px; background: #6CE5C6; border-radius: 50%; margin-right: 4px; box-shadow: 0 0 6px #6CE5C6; }
+    .meter-track { width: 100%; height: 5px; background: #1B2428; border-radius: 10px; overflow: hidden; }
+    .meter-fill { width: 64%; height: 100%; background: linear-gradient(90deg, #57C7D4, #6CE5C6); border-radius: 10px; }
+    .main-box { background: #111619; border: 1px solid #1E2A2D; border-radius: 14px; padding: 12px; cursor: pointer; transition: 0.2s; }
+    .main-box:hover { border-color: #6CE5C6; }
+    .hero-title { font-size: 14px; font-weight: 700; color: #F2FAF8; border-bottom: 1px solid #1E2A2D; padding-bottom: 8px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .hero-role { font-size: 10px; background: #1C2729; padding: 2px 8px; border-radius: 4px; color: #57C7D4; }
+    .hero-details { font-size: 12px; color: #8A9E9B; line-height: 1.5; }
+    .hero-details span.danger { color: #E57373; font-weight: 600; }
+    #enemyInfoBox { display: none; border-color: #E57373; background: rgba(229, 115, 115, 0.05); cursor: default;}
+    #enemyInfoBox .hero-title { color: #E57373; }
+    #enemyInfoBox .hero-role { color: #E57373; background: rgba(229, 115, 115, 0.15); }
+    .win-lose-box { background: rgba(108, 229, 198, 0.08); border: 1px solid rgba(108, 229, 198, 0.2); color: #6CE5C6; font-size: 11.5px; font-weight: 700; padding: 10px 14px; border-radius: 12px; display: flex; justify-content: space-between; }
+    .win-tag { color: #6CE5C6; background: rgba(108, 229, 198, 0.15); padding: 4px 8px; border-radius: 6px; }
+    .gemini-box-wrapper { background: #0C1012; border: 1px solid #233033; border-radius: 16px; padding: 6px 8px 6px 16px; display: flex; align-items: center; gap: 10px; }
+    .gemini-input { flex: 1; background: transparent; border: none; outline: none; color: #F2FAF8; font-size: 12px; }
+    .gemini-send-btn { width: 32px; height: 32px; border-radius: 50%; border: none; background: #6CE5C6; color: #071312; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+    .modal-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.85); display: none; justify-content: center; align-items: center; z-index: 50; border-radius: 20px; }
+    .modal-content { background: #111619; border: 1px solid #2C3E42; border-radius: 16px; padding: 16px; width: 92%; max-width: 340px; }
+    .modal-content h3 { color: #F2FAF8; font-size: 15px; margin-bottom: 12px; text-align: center; font-weight: 700; }
+    .hero-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-height: 200px; overflow-y: auto; padding-right: 4px; }
+    .hero-grid::-webkit-scrollbar { width: 4px; }
+    .hero-grid::-webkit-scrollbar-thumb { background: #2C3E42; border-radius: 4px; }
+    .hero-card, .lane-btn { background: #1C2729; border: 1px solid #2C3E42; border-radius: 8px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; transition: 0.2s; color: #DCEAE7;}
+    .hero-card:hover, .lane-btn:hover { border-color: #6CE5C6; background: #132225; }
+    .hero-card img { width: 46px; height: 46px; border-radius: 50%; border: 2px solid #3C5480; object-fit: cover; }
+    .hero-card span { font-size: 10px; font-weight: 600; text-align: center; }
+    .filter-bar { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 10px; padding-bottom: 4px; }
+    .filter-bar::-webkit-scrollbar { height: 4px; }
+    .filter-bar::-webkit-scrollbar-thumb { background: #2C3E42; border-radius: 4px; }
+    .filter-btn { background: #1C2729; border: 1px solid #2C3E42; color: #9FB3B0; padding: 4px 10px; border-radius: 6px; font-size: 10px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .filter-btn.active { border-color: #6CE5C6; color: #6CE5C6; background: #132225; }
+    .status-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+    .status-table th { color: #8A9E9B; font-size: 11px; font-weight: 600; text-align: center; padding: 6px; border-bottom: 1px solid #2C3E42; }
+    .status-table td { color: #F2FAF8; font-size: 14px; font-weight: 700; text-align: center; padding: 8px; border-bottom: 1px solid #1E2A2D; }
+    .status-table td.blue { color: #57C7D4; } .status-table td.red { color: #E57373; }
+    .lord-box { background: rgba(240, 192, 90, 0.1); border: 1px solid rgba(240, 192, 90, 0.3); padding: 10px; border-radius: 8px; text-align: center; color: #f0c05a; font-size: 12px; font-weight: 700; }
+    .close-btn { width: 100%; background: transparent; border: 1px solid #2C3E42; color: #8A9E9B; font-size: 12px; padding: 8px; border-radius: 8px; cursor: pointer; margin-top: 12px; }
+    .close-btn:hover { background: #1C2729; color: #fff; }
+    .match-stat-row { display: flex; justify-content: space-between; margin-bottom: 8px; background: #1C2729; padding: 8px; border-radius: 6px; }
+    .match-stat-box { text-align: center; flex: 1; }
+    .match-stat-label { font-size: 10px; color: #8A9E9B; text-transform: uppercase; }
+    .match-stat-value { font-size: 16px; font-weight: bold; color: #F2FAF8; }
+    .death-alert { background: rgba(229, 115, 115, 0.1); border-left: 3px solid #E57373; padding: 8px; border-radius: 4px; margin-top: 12px; font-size: 11px; color: #E57373; }
+    .team-btn { background: #1C2729; border: 1px solid #2C3E42; color: #DCEAE7; padding: 12px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; margin-bottom: 8px; display: flex; justify-content: space-between; width: 100%;}
+    .team-btn:hover { border-color: #6CE5C6; background: #132225; }
+  </style>
+</head>
+<body>
+
+  <div class="overlay-window">
+    
+    <div class="modal-overlay" id="actionModal">
+      <div class="modal-content">
+        <h3>Select Team & Action</h3>
+        <button class="team-btn" onclick="startDraftPhase('Your Team', 'Pick')"><span>⚔️ Your Team Pick</span></button>
+        <button class="team-btn" onclick="startDraftPhase('Your Team', 'Ban')"><span style="color:#E57373;">🚫 Your Team Ban</span></button>
+        <button class="team-btn" onclick="startDraftPhase('Enemy Team', 'Pick')"><span style="color:#f0c05a;">🎯 Enemy Team Pick</span></button>
+        <button class="team-btn" onclick="startDraftPhase('Enemy Team', 'Ban')"><span style="color:#E57373;">⛔ Enemy Team Ban</span></button>
+        <button class="close-btn" onclick="closeModals()">Cancel</button>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="laneModal">
+      <div class="modal-content">
+        <h3 id="laneModalTitle">Choose Lane</h3>
+        <div class="hero-grid" style="grid-template-columns: 1fr 1fr;">
+          <button class="lane-btn" onclick="openHeroModal('Gold')"><span>🏹</span> Gold Lane</button>
+          <button class="lane-btn" onclick="openHeroModal('EXP')"><span>⚔️</span> EXP Lane</button>
+          <button class="lane-btn" onclick="openHeroModal('Mid')"><span>✨</span> Mid Lane</button>
+          <button class="lane-btn" onclick="openHeroModal('Jungle')"><span>🌲</span> Jungle</button>
+          <button class="lane-btn" style="grid-column: span 2;" onclick="openHeroModal('Roam')"><span>🛡️</span> Roam</button>
+        </div>
+        <button class="close-btn" onclick="closeModals()">Back</button>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="heroModal">
+      <div class="modal-content">
+        <h3 id="heroModalTitle">Select Hero</h3>
+        <div class="hero-grid" id="heroListGrid"></div>
+        <button class="close-btn" onclick="closeModals()">Back</button>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="guideModal">
+      <div class="modal-content">
+        <h3>Hero Guide</h3>
+        <div class="filter-bar">
+          <button class="filter-btn active" onclick="filterGuide('All', this)">All</button>
+          <button class="filter-btn" onclick="filterGuide('Tank', this)">Tank</button>
+          <button class="filter-btn" onclick="filterGuide('Assassin', this)">Assassin</button>
+          <button class="filter-btn" onclick="filterGuide('Marksman', this)">Marksman</button>
+          <button class="filter-btn" onclick="filterGuide('Mage', this)">Mage</button>
+          <button class="filter-btn" onclick="filterGuide('Fighter', this)">EXP</button>
+        </div>
+        <div class="hero-grid" id="guideHeroGrid"></div>
+        <button class="close-btn" onclick="closeModals()">Close</button>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="detailedStatusModal">
+      <div class="modal-content">
+        <h3>Live Match Status</h3>
+        <table class="status-table">
+          <tr><th>BLUE</th><th></th><th>RED</th></tr>
+          <tr><td class="blue">12</td><td style="color:#8A9E9B; font-size:10px;">KILLS</td><td class="red">8</td></tr>
+          <tr><td class="blue">32.5k</td><td style="color:#8A9E9B; font-size:10px;">GOLD</td><td class="red">29.1k</td></tr>
+          <tr><td class="blue">5</td><td style="color:#8A9E9B; font-size:10px;">TURRETS</td><td class="red">2</td></tr>
+        </table>
+        <div class="lord-box"><i class="live-dot" style="background:#f0c05a;"></i> BLUE TEAM CONTROLS LORD</div>
+        <button class="close-btn" onclick="closeModals()">Close</button>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="matchChartModal">
+      <div class="modal-content">
+        <h3>My Match Stats</h3>
+        <div class="match-stat-row">
+          <div class="match-stat-box"><div class="match-stat-label">Kills</div><div class="match-stat-value" id="statKills">5</div></div>
+          <div class="match-stat-box"><div class="match-stat-label">Deaths</div><div class="match-stat-value" id="statDeaths">2</div></div>
+          <div class="match-stat-box"><div class="match-stat-label">Assists</div><div class="match-stat-value" id="statAssists">8</div></div>
+        </div>
+        <div class="match-stat-row">
+          <div class="match-stat-box"><div class="match-stat-label">Gold</div><div class="match-stat-value" id="statGold">8.5k</div></div>
+          <div class="match-stat-box"><div class="match-stat-label">Damage</div><div class="match-stat-value" id="statDamage">24k</div></div>
+        </div>
+        <div class="death-alert" id="deathAlertBox">
+          <strong>Danger:</strong> You were last killed by <strong>Gusion</strong>.
+        </div>
+        <button class="close-btn" onclick="closeModals()">Close</button>
+      </div>
+    </div>
+
+    <div class="top-bar">
+      <button class="nav-btn" id="ssBtn">SS</button>
+      <button class="nav-btn" onclick="openActionModal()">PICK</button>
+      <button class="nav-btn list-btn" onclick="openGuideModal()">GUIDE</button>
+      <button class="nav-btn voice-btn" id="voiceBtn" onclick="toggleVoice()">VOICE</button>
+      <button class="nav-btn hide-accent" onclick="hideApp()">HIDE</button>
+    </div>
+
+    <div class="status-bar-container" onclick="openDetailedStatus()">
+      <div class="status-header">
+        <span><i class="live-dot"></i><span>Live: Team Blue Advantage</span></span>
+        <span>64%</span>
+      </div>
+      <div class="meter-track"><div class="meter-fill"></div></div>
+    </div>
+
+    <div class="main-box" id="yourInfoBox" onclick="openMatchChart()">
+      <div class="hero-title">
+        <span id="mainHeroTitle">Your Hero: --</span>
+        <span class="hero-role" id="mainHeroRole">Tap for stats</span>
+      </div>
+      <div class="hero-details" id="mainHeroDetails">
+        Click on PICK to select your hero.
+      </div>
+    </div>
+
+    <div class="main-box" id="enemyInfoBox">
+      <div class="hero-title">
+        <span id="enemyHeroTitle">Enemy Hero: --</span>
+        <span class="hero-role" id="enemyHeroRole">Enemy</span>
+      </div>
+      <div class="hero-details" id="enemyHeroDetails">Enemy info will appear here.</div>
+    </div>
+
+    <div class="win-lose-box">
+      <span>MATCH PREDICTION:</span>
+      <span class="win-tag" id="winLoseText">WIN 50% / LOSE 50%</span>
+    </div>
+
+    <div class="gemini-box-wrapper">
+      <input type="text" class="gemini-input" id="geminiInput" placeholder="Ask AI..." />
+      <button class="gemini-send-btn">➤</button>
+    </div>
+
+  </div>
+
+  <script>
+    const heroDatabase = {
+  // TANKS (Roam)
+  "Tigreal": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_1ec30f6756a980ef6567f304484efb64.png", counters: ["Diggie", "Karrie", "Valir"] },
+  "Khufra": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_398cd0a73db63a4b098ab28de5953a0d.png", counters: ["Franco", "Akai", "Valir"] },
+  "Atlas": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_a2f68d5c30c0198006b2c85b7a5cb48b.png", counters: ["Diggie", "Faramis", "Grock"] },
+  "Grock": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_47c9a9a373919fd9cc0c68ff7788b32a.png", counters: ["Diggie", "Karrie", "Karina"] },
+  "Johnson": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_bb588518788b5eefec870813bfdb8944.png", counters: ["Diggie", "Karrie", "Esmeralda"] },
+  "Lolita": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_1a30fb8c6fc6086fc2b3c9795e7305e6.png", counters: ["Diggie", "Lunox", "Karrie"] },
+  "Akai": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_1ec30f6756a980ef6567f304484efb64.png", counters: ["Diggie", "Valir", "Franco"] },
+  "Hylos": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_f3ddb1088279d711417234034024223d.png", counters: ["Karrie", "Dyrroth", "Lunox"] },
+  "Baxia": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_22474dd14312ea67d5d2caa742bff2ec.png", counters: ["Karrie", "Lunox", "Valir"] },
+  "Minotaur": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_8b7e7d0bf164c78553806661deb1d672.png", counters: ["Diggie", "Karrie", "Baxia"] },
+  "Franco": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_9bddad128d45821b7fd6abb9773d7c53.png", counters: ["Diggie", "Wanwan", "Lancelot"] },
+  "Belerick": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_f9b01617505b9562d3bbc75e9d392c91.jpg", counters: ["Karrie", "Lunox", "Valir"] },
+  "Uranus": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_03f3e7982542f805a4ec9e5659ed217e.png", counters: ["Baxia", "Karrie", "Esmeralda"] },
+  "Gatotkaca": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_8b7e7d0bf164c78553806661deb1d672.png", counters: ["Diggie", "Karrie", "Wanwan"] },
+  "Edith": { role: "Tank", img: "https://akmweb.youngjoygame.com/web/madmin/image/04d1a3a5e49f6a68604bab57ca96ab5c.png", counters: ["Karrie", "Diggie", "Lunox"] },
+  "Gloo": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_2694c57fa945283d50ebf2b703fd5fc0.png", counters: ["Karrie", "Baxia", "Lunox"] },
+  "Barats": { role: "Tank", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_52c80b58ebb105e96295c11d9bfd9a9b.jpg", counters: ["Karrie", "Baxia", "Lunox"] },
+
+  // SUPPORTS (Roam)
+  "Angela": { role: "Support", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_feffcc9c39731586e645dbef2ce70afd.png", counters: ["Kaja", "Franco", "Khufra"] },
+  "Estes": { role: "Support", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_42b2d76fe927ce57a1d29e220e2b5eea.png", counters: ["Baxia", "Kaja", "Franco"] },
+  "Rafaela": { role: "Support", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_feffcc9c39731586e645dbef2ce70afd.png", counters: ["Kaja", "Franco", "Khufra"] },
+  "Diggie": { role: "Support", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_84b30de71c6315ecc936a8b4d5076efc.png", counters: ["Kaja", "Franco", "Khufra"] },
+  "Chip": { role: "Support", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_feffcc9c39731586e645dbef2ce70afd.png", counters: ["Khufra", "Franco", "Kaja"] },
+  "Faramis": { role: "Support", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_f851bef0932a8ce4fd16e99bb11fed9a.png", counters: ["Baxia", "Kaja", "Franco"] },
+  "Floryn": { role: "Support", img: "https://akmweb.youngjoygame.com/web/madmin/image/ddd105d16922b8122368acb0a8f3606f.png", counters: ["Kaja", "Franco", "Khufra"] },
+  "Mathilda": { role: "Support", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_74d09f52db9256502ecf2c32211a8102.jpg", counters: ["Kaja", "Franco", "Khufra"] },
+  "Carmilla": { role: "Support", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_b7f2851b57e938c41ce32c00c685e0c8.jpg", counters: ["Kaja", "Franco", "Khufra"] },
+
+  // ASSASSINS (Jungle)
+  "Gusion": { role: "Assassin", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_4348913ce6e58e49c47e13113af0f352.png", counters: ["Khufra", "Minsitthar", "Phoveus"] },
+  "Fanny": { role: "Assassin", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_cdbe15a03ad4518f37d89c9e1cbf5c4e.png", counters: ["Kaja", "Chou", "Khufra"] },
+  "Lancelot": { role: "Assassin", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_eabcac3c9021b5537605283aa6bac461.png", counters: ["Khufra", "Ruby", "Chou"] },
+  "Hayabusa": { role: "Assassin", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_94a3512d03632badcf05fb858ac6d573.png", counters: ["Kaja", "Khufra", "Nana"] },
+  "Saber": { role: "Assassin", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_2baf1efb2d414acedf4a89b6fa330ad2.png", counters: ["Akai", "Diggie", "Zilong"] },
+  "Helcurt": { role: "Assassin", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_2baf1efb2d414acedf4a89b6fa330ad2.png", counters: ["Nana", "Kaja", "Khufra"] },
+  "Benedetta": { role: "Assassin", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_f09a3869e4236053915d3757c1ff1f3f.jpg", counters: ["Khufra", "Minsitthar", "Phoveus"] },
+  "Natalia": { role: "Assassin", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_50b8723a3ca11dd18d34d26948aef12b.png", counters: ["Rafaela", "Aldous", "Popol"] },
+  "Ling": { role: "Assassin", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_cdbe15a03ad4518f37d89c9e1cbf5c4e.png", counters: ["Khufra", "Minsitthar", "Ruby"] },
+  "Joy": { role: "Assassin", img: "https://akmweb.youngjoygame.com/web/madmin/image/41ea7c650a26473c193f21e20fd123d6.png", counters: ["Minsitthar", "Khufra", "Phoveus"] },
+  "Aamon": { role: "Assassin", img: "https://akmweb.youngjoygame.com/web/madmin/image/9d9bd7e99dcaad637c0c7b3280a84a31.png", counters: ["Eudora", "Khufra", "Nana"] },
+  "Harley": { role: "Assassin", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_a2f1d7806d874283c83913f14a533bb0.png", counters: ["Lolita", "Khufra", "Nana"] },
+  "Karina": { role: "Assassin", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_a2f1d7806d874283c83913f14a533bb0.png", counters: ["Khufra", "Kaja", "Chou"] },
+  "Selena": { role: "Assassin", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_0956f8d25d39312d0da5dca2cfca074c.png", counters: ["Khufra", "Minsitthar", "Lolita"] },
+  "Hanzo": { role: "Assassin", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_94a3512d03632badcf05fb858ac6d573.png", counters: ["Khufra", "Minsitthar", "Nana"] },
+  "Julian": { role: "Assassin", img: "https://akmweb.youngjoygame.com/web/madmin/image/7eb35b7780eaa94993aaada931b28adb.png", counters: ["Khufra", "Kaja", "Chou"] },
+  "Suyou": { role: "Assassin", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_0956f8d25d39312d0da5dca2cfca074c.png", counters: ["Khufra", "Minsitthar", "Ruby"] },
+  "Nolan": { role: "Assassin", img: "https://static.wikia.nocookie.net/mobile-legends/images/e/e1/Hero1221-icon.png", counters: ["Minsitthar", "Khufra", "Ruby"] },
+
+  // MARKSMEN (Gold)
+  "Moskov": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_1ec30f6756a980ef6567f304484efb64.png", counters: ["Claude", "Jawhead", "Natalia"] },
+  "Claude": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_99318a0a409d80f0f2d4b47ee63b6bda.png", counters: ["Khufra", "Minsitthar", "Popol"] },
+  "Karrie": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_2ae89c203ad1488fa1af6b7e51dae488.png", counters: ["Claude", "Bruno", "Wanwan"] },
+  "Granger": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_c7e48401ff0d33cb91ff1b4a59b3c0cf.png", counters: ["Natalia", "Helcurt", "Claude"] },
+  "Wanwan": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_d744e6f02ba1d9b5f246a5532cc2b201.png", counters: ["Khufra", "Phoveus", "Franco"] },
+  "Brody": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_b09c321e1766f686935775d11ad22787.jpg", counters: ["Claude", "Natalia", "Helcurt"] },
+  "Beatrix": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_bc9478f69dafbf6ff27d8e19899637ca.png", counters: ["Natalia", "Helcurt", "Claude"] },
+  "Melissa": { role: "Marksman", img: "https://akmweb.youngjoygame.com/web/madmin/image/ade52e885298e4a35320d3ab5900892b.png", counters: ["Claude", "Natalia", "Franco"] },
+  "Lesley": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_501184878b7de1c9e625233928627551.png", counters: ["Natalia", "Helcurt", "Ling"] },
+  "Miya": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_1ec30f6756a980ef6567f304484efb64.png", counters: ["Natalia", "Helcurt", "Lancelot"] },
+  "Layla": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_1ec30f6756a980ef6567f304484efb64.png", counters: ["Natalia", "Helcurt", "Gusion"] },
+  "Clint": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_1ec30f6756a980ef6567f304484efb64.png", counters: ["Natalia", "Helcurt", "Lancelot"] },
+  "Ixia": { role: "Marksman", img: "https://static.wikia.nocookie.net/mobile-legends/images/a/a2/Hero1211-icon.png", counters: ["Natalia", "Lancelot", "Ling"] },
+  "Irithel": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_1a30fb8c6fc6086fc2b3c9795e7305e6.png", counters: ["Claude", "Jawhead", "Natalia"] },
+  "Hanabi": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_2dd679133fc379d77bbe4aefbf5d2d5a.png", counters: ["Natalia", "Helcurt", "Lancelot"] },
+  "Bruno": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_1ec30f6756a980ef6567f304484efb64.png", counters: ["Claude", "Natalia", "Wanwan"] },
+  "Kimmy": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_c504661df2f22fd56f566402b00f91cd.png", counters: ["Natalia", "Helcurt", "Lancelot"] },
+  "Popol and Kupa": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_ca29a7735b2c9ae8cd38d745d4d18bcd.jpg", counters: ["Natalia", "Helcurt", "Claude"] },
+  "Natan": { role: "Marksman", img: "https://akmweb.youngjoygame.com/web/madmin/image/d48d72c81c740e59b3a67ed83a74c128.png", counters: ["Claude", "Natalia", "Helcurt"] },
+  "Yi Sun-shin": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_1b5d6197b9e0e82e606b3cf962804fa5.jpg", counters: ["Natalia", "Helcurt", "Lancelot"] },
+  "Roger": { role: "Marksman", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_d2f1ce4289d7399177b7f8a25bdf593d.png", counters: ["Khufra", "Kaja", "Franco"] },
+
+  // MAGES (Mid)
+  "Vexana": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_b77a4d3d94ddbc2302603ba74e95a326.png", counters: ["Fanny", "Lancelot", "Natalia"] },
+  "Lunox": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_823bd0fce2a95b8452d52750df8d35f5.png", counters: ["Natalia", "Kaja", "Chou"] },
+  "Pharsa": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_212e59ee7c8490397278ba68c8063a19.png", counters: ["Natalia", "Helcurt", "Kaja"] },
+  "Kadita": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_c8bec784a42a812db26ea3f34c029fdc.png", counters: ["Kaja", "Franco", "Chou"] },
+  "Kagura": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_732a35fdfffc4d5618f4e3a1f71e39a7.png", counters: ["Natalia", "Kaja", "Lancelot"] },
+  "Cecilion": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_a66ec3b1b8036839538cc0ade8aff50c.jpg", counters: ["Natalia", "Helcurt", "Fanny"] },
+  "Xavier": { role: "Mage", img: "https://akmweb.youngjoygame.com/web/madmin/image/3773d63a9d3f37b16106ad6eb7d32a39.png", counters: ["Fanny", "Ling", "Lancelot"] },
+  "Valentina": { role: "Mage", img: "https://akmweb.youngjoygame.com/web/madmin/image/3fcfa9c74ac47800a3e13a5985d76e55.png", counters: ["Kaja", "Franco", "Chou"] },
+  "Eudora": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_52fb977cbea359297a830eef50cc33c2.png", counters: ["Kaja", "Chou", "Natalia"] },
+  "Nana": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_732a35fdfffc4d5618f4e3a1f71e39a7.png", counters: ["Lancelot", "Fanny", "Natalia"] },
+  "Vale": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_de9363822c6d50d5dde8500a05b9657b.png", counters: ["Lancelot", "Fanny", "Gusion"] },
+  "Valir": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_11c3284b5ea83dfd377f4d1b9724c960.jpg", counters: ["Lancelot", "Fanny", "Gusion"] },
+  "Harith": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_6df4352d8f0d6ce429ad308d323c6206.png", counters: ["Khufra", "Minsitthar", "Kaja"] },
+  "Zhuxin": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_c8bec784a42a812db26ea3f34c029fdc.png", counters: ["Lancelot", "Fanny", "Ling"] },
+  "Zetian": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_c8bec784a42a812db26ea3f34c029fdc.png", counters: ["Lancelot", "Fanny", "Ling"] },
+  "Yve": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_3e58a535ecbec9e1dc76b7ba74ff43c5.jpg", counters: ["Lancelot", "Fanny", "Gusion"] },
+  "Lylia": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_bd89e9f00f56e708f4c9adecf0c57c64.png", counters: ["Natalia", "Kaja", "Franco"] },
+  "Luo Yi": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_c9f30c0ebde489a34b70ba1064c6fb02.jpg", counters: ["Natalia", "Kaja", "Lancelot"] },
+  "Novaria": { role: "Mage", img: "https://static.wikia.nocookie.net/mobile-legends/images/a/a1/Hero1191-icon.png", counters: ["Lancelot", "Fanny", "Ling"] },
+  "Odette": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_52fb977cbea359297a830eef50cc33c2.png", counters: ["Lancelot", "Fanny", "Natalia"] },
+  "Zhask": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_ca13970038ce4d7590d2f271b6c6f7f5.png", counters: ["Lancelot", "Fanny", "Gusion"] },
+  "Aurora": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_e03bc05ecfcc5b9a97c7dc0b36767d61.png", counters: ["Natalia", "Helcurt", "Lancelot"] },
+  "Cyclops": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_cef4d89fd02965d3aae272c30990dbe8.png", counters: ["Lancelot", "Fanny", "Gusion"] },
+  "Chang'e": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_1a6b949d43ed33a7ad939ee4a0420b3e.png", counters: ["Lancelot", "Fanny", "Gusion"] },
+  "Esmeralda": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_b691012cb168b31b172da8b62552e746.png", counters: ["Baxia", "Karrie", "Lunox"] },
+  "Alice": { role: "Mage", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_52fb977cbea359297a830eef50cc33c2.png", counters: ["Baxia", "Karrie", "Chou"] },
+
+  // FIGHTERS (EXP)
+  "Sun": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_802a9c5f922e63054fcf11aa7d012482.png", counters: ["Thamuz", "Yu Zhong", "Argus"] },
+  "Thamuz": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_5348df62801bc2fe1c093f8607c2e4a2.png", counters: ["Dyrroth", "Baxia", "Lunox"] },
+  "Yu Zhong": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_ce46392c8bb8714320dc51ee6c0b3e84.jpg", counters: ["Baxia", "Dyrroth", "Argus"] },
+  "Paquito": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_f3695c153689c30f8ebfd334931e0525.jpg", counters: ["Khufra", "Chou", "Ruby"] },
+  "Chou": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_a3dd4a2b8bd5b8f25a8dd520f2c1c71a.png", counters: ["Khufra", "Minsitthar", "Diggie"] },
+  "Dyrroth": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_1604bdeb797af75682b7e3ae3728e3db.png", counters: ["Thamuz", "Martis", "Jawhead"] },
+  "Guinevere": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_0bb9349ff0a17747c126ea107a11e6cd.png", counters: ["Lylia", "Diggie", "Kaja"] },
+  "Terizla": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_45c908d0d59990c13d229ab22db05ebb.png", counters: ["Lunox", "Karrie", "Dyrroth"] },
+  "Aldous": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_433f9653743e72e1e152428d26838f9e.png", counters: ["Khufra", "Kaja", "Chou"] },
+  "Jawhead": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_9bddad128d45821b7fd6abb9773d7c53.png", counters: ["Khufra", "Kaja", "Chou"] },
+  "Kaja": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_7fe2a243687bb024b5728ea4bbf422fe.png", counters: ["Diggie", "Khufra", "Franco"] },
+  "Martis": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_f6b745cc6347b4666c8ae31e5bb8edaa.png", counters: ["Khufra", "Kaja", "Chou"] },
+  "Minsitthar": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_90e07d7b0c04bdb13304d239644dc151.png", counters: ["Lunox", "Valir", "Karrie"] },
+  "Ruby": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_98cb31daec57c34479b8722130c4e3d0.jpg", counters: ["Baxia", "Karrie", "Lunox"] },
+  "Silvanna": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_743db67971d02b6a9a8065d9cedade23.png", counters: ["Khufra", "Kaja", "Chou"] },
+  "X.Borg": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_1d4d7dfe38cb5e0fcfcf06b8af6b2103.png", counters: ["Karrie", "Baxia", "Lunox"] },
+  "Yin": { role: "Fighter", img: "https://akmweb.youngjoygame.com/web/madmin/image/64b128105615ba7902959147acfb803a.png", counters: ["Khufra", "Kaja", "Chou"] },
+  "Zilong": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_a3dd4a2b8bd5b8f25a8dd520f2c1c71a.png", counters: ["Khufra", "Kaja", "Chou"] },
+  "Balmond": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_2207669dcfd1d516133c922cb01de4da.png", counters: ["Karrie", "Lunox", "Valir"] },
+  "Argus": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_2207669dcfd1d516133c922cb01de4da.png", counters: ["Khufra", "Kaja", "Chou"] },
+  "Alpha": { role: "Fighter", img: "https://akmweb.youngjoygame.com/web/madmin/image/796cd5f6a8ba0e76226fd0cd6866eb1e.jpg", counters: ["Baxia", "Karrie", "Dyrroth"] },
+  "Hilda": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_fec6f3923209642a74789e42c41a2038.png", counters: ["Karrie", "Lunox", "Valir"] },
+  "Lapu-Lapu": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_8b60cceca5b04e97da7372f12bfeb612.jpg", counters: ["Khufra", "Kaja", "Chou"] },
+  "Leomord": { role: "Fighter", img: "https://akmwebstatic.yuanzhanapp.com/web/madmin/image_99740402a9e53c1aed74d25541b4f2c5.png", counters: ["Khufra", "Kaja", "Chou"] },
+  "Masha": { role: "Fighter", img: "https://akmwebstati
