@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="360dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="#00000000" 
+    android:padding="8dp">
+
+    <LinearLayout
+        android:id="@+id/mainOverlayContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <WebView
+            android:id="@+id/webView"
+            android:layout_width="match_parent"
+            android:layout_height="480dp"
+            android:background="@android:color/transparent" />
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/bubbleBtn"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:text="Abo"
+        android:backgroundTint="#6CE5C6"
+        android:textColor="#071312"
+        android:textStyle="bold"
+        android:visibility="gone"
+        android:layout_gravity="end" />
+
+</LinearLayout>
